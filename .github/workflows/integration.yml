@@ -78,6 +78,8 @@ jobs:
         env:
           DLLB_BIND: "127.0.0.1:3009"
           DLLB_PATH: "/tmp/dllb_ci.redb"
+          # dllb >= 1.3.0 exits on stdin EOF when stdin is not a TTY (e.g. backgrounded in CI)
+          DLLB_WATCH_STDIN: "0"
           RUST_LOG: "dllb_server=info"
 
       - name: Restore Mix dependencies cache
