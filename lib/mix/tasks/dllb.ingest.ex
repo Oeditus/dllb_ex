@@ -184,6 +184,7 @@ defmodule Mix.Tasks.Dllb.Ingest do
   defp supported_languages do
     if Code.ensure_loaded?(Metastatic.Languages) and
          function_exported?(Metastatic.Languages, :languages, 0) do
+      # credo:disable-for-next-line Credo.Check.Refactor.Apply
       apply(Metastatic.Languages, :languages, [])
     else
       @fallback_supported_languages
@@ -255,6 +256,7 @@ defmodule Mix.Tasks.Dllb.Ingest do
 
     if Code.ensure_loaded?(Metastatic.Languages) and
          function_exported?(Metastatic.Languages, :detect_language, 1) do
+      # credo:disable-for-next-line Credo.Check.Refactor.Apply
       case apply(Metastatic.Languages, :detect_language, [path]) do
         {:ok, lang} -> lang
         _ -> Map.get(@fallback_extension_to_language, ext)
