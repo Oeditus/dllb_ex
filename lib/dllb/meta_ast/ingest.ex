@@ -119,6 +119,14 @@ defmodule Dllb.MetaAST.Ingest do
     removed = Diff.removed_entities(diff)
     stale = Diff.stale_entities(diff)
 
+    # Re-create stale entities from the new tree
+    batch = prepare_batch(new_tree, file_path, language)
+
+    container_kinds =
+      batch.documents
+      |> Enum.filter(&(&1.kind not in ["function_def", "macro_def"]))
+      |> Map.new(&{&1.name, &1.kind})
+
     delete_queries =
       (removed ++ stale)
       |> Enum.flat_map(fn entity_key ->
@@ -128,7 +136,12 @@ defmodule Dllb.MetaAST.Ingest do
             ["DELETE ast_node:#{escape_id(id)}"]
 
           {:container, name} ->
-            id = container_id(file_path, "container", name)
+            kind = Map.get(container_kinds, name, "container")
+            id = container_id(file_path, kind, name)
+            ["DELETE ast_node:#{escape_id(id)}"]
+
+          {:macro, name} ->
+            id = macro_id(file_path, name)
             ["DELETE ast_node:#{escape_id(id)}"]
 
           {:import, source} ->
@@ -138,9 +151,6 @@ defmodule Dllb.MetaAST.Ingest do
             []
         end
       end)
-
-    # Re-create stale entities from the new tree
-    batch = prepare_batch(new_tree, file_path, language)
 
     create_queries =
       batch.documents
@@ -200,14 +210,23 @@ defmodule Dllb.MetaAST.Ingest do
        when is_list(children) do
     name = to_string(Keyword.get(meta, :name, "anonymous"))
     params = Keyword.get(meta, :params, [])
-    arity = length(params)
+    arity = Keyword.get(meta, :arity) || length(params)
     fid = function_id(file_path, name, arity)
     visibility = Keyword.get(meta, :visibility, :public)
 
     param_names =
       Enum.map(params, fn
-        {_, m, _} -> to_string(Keyword.get(m, :name, "?"))
-        other -> to_string(other)
+        {:param, m, p_name} when is_binary(p_name) or is_atom(p_name) ->
+          to_string(p_name || Keyword.get(m, :name, "?"))
+
+        {_, m, val} when is_binary(val) or is_atom(val) ->
+          to_string(Keyword.get(m, :name) || val)
+
+        {_, m, _} ->
+          to_string(Keyword.get(m, :name, "?"))
+
+        other ->
+          to_string(other)
       end)
 
     doc = %{
@@ -250,6 +269,30 @@ defmodule Dllb.MetaAST.Ingest do
     Enum.reduce(children, state, fn child, acc ->
       walk_for_batch(child, fid, file_path, language, acc)
     end)
+  end
+
+  defp walk_for_batch({:macro_def, meta, _children}, parent_id, file_path, language, state) do
+    name = to_string(Keyword.get(meta, :name, "anonymous"))
+    mid = macro_id(file_path, name)
+
+    doc = %{
+      id: mid,
+      name: name,
+      kind: "macro_def",
+      language: language,
+      file_path: file_path,
+      line_start: Keyword.get(meta, :line)
+    }
+
+    state = %{state | documents: [doc | state.documents]}
+
+    if parent_id do
+      edge = %{from_id: parent_id, edge_type: "contains", to_id: mid}
+      state = %{state | edges: [edge | state.edges]}
+      deep_update(state, [:stats, :edges], &(&1 + 1))
+    else
+      state
+    end
   end
 
   defp walk_for_batch({:import, meta, _children}, parent_id, _file_path, _language, state) do
@@ -295,8 +338,21 @@ defmodule Dllb.MetaAST.Ingest do
 
   defp extract_call_names(_), do: []
 
-  defp container_id(file_path, kind, name), do: "#{file_path}::#{kind}::#{name}"
-  defp function_id(file_path, name, arity), do: "#{file_path}::#{name}/#{arity}"
+  # Percent-encodes file paths identically to Rust `dllb-code-intel::ingest::encode_path`
+  # so generated record IDs are valid query-language identifiers and match across runtimes.
+  defp encode_path(file_path) do
+    for <<b <- file_path>>, into: "" do
+      if b in ?0..?9 or b in ?A..?Z or b in ?a..?z or b in [?_, ?., ?-] do
+        <<b>>
+      else
+        "%" <> String.pad_leading(Integer.to_string(b, 16), 2, "0")
+      end
+    end
+  end
+
+  defp container_id(file_path, kind, name), do: "#{encode_path(file_path)}::#{kind}::#{name}"
+  defp function_id(file_path, name, arity), do: "#{encode_path(file_path)}::#{name}/#{arity}"
+  defp macro_id(file_path, name), do: "#{encode_path(file_path)}::macro::#{name}"
 
   defp escape_id(id) do
     String.replace(id, "'", "''")
@@ -341,6 +397,7 @@ defmodule Dllb.MetaAST.Ingest do
   end
 
   defp parse_entity_key("container::" <> name), do: {:container, name}
+  defp parse_entity_key("macro::" <> name), do: {:macro, name}
   defp parse_entity_key("import::" <> source), do: {:import, source}
   defp parse_entity_key(_), do: nil
 
@@ -351,7 +408,10 @@ defmodule Dllb.MetaAST.Ingest do
           String.contains?(doc.id, "#{name}/#{arity}")
 
       {:container, name} ->
-        doc.kind != "function_def" and doc.name == name
+        doc.kind not in ["function_def", "macro_def"] and doc.name == name
+
+      {:macro, name} ->
+        doc.kind == "macro_def" and doc.name == name
 
       _ ->
         false

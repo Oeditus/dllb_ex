@@ -5,6 +5,28 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.1] - 2026-12-31
+
+### Added
+- `Dllb.MetaAST.NodeTypes` and `Dllb.MetaAST.to_json_string/1`: updated to all
+  52 canonical MetaAST node types (`:wildcard`, `:export`, `:spread`,
+  `:labeled`, `:macro_def`, `:precedencegroup`, `:fixity`), with `"_"` alias
+  and `Map` metadata serialization matching `dllb` v1.2.1.
+- `Mix.Tasks.Dllb.Ingest`: replaced the hardcoded 5-language list with dynamic
+  `Metastatic.Languages` discovery plus an 18-language fallback extension map.
+- `Dllb.MetaAST.Ingest` and `Dllb.MetaAST.Diff`: added `:macro_def` indexing
+  and diffing; `Dllb.MetaAST.QueryHelpers` adds `:comprehension`/`:filter` to
+  `complexity_estimate/1` and `:line_start`/`:line_end` to `scope_at/2`.
+
+### Fixed
+- `Dllb.MetaAST`: support `:protected` visibility, read `:source` on `:import`
+  edges, serialize `ast_serialized` for `:macro_def`, and fall back to `:arity`
+  metadata on `:function_def`.
+- `Dllb.MetaAST.Ingest`: extract parameter names from the 3rd element of
+  `{:param, meta, name}` nodes, percent-encode `file_path` in deterministic IDs
+  for parity with Rust `dllb-code-intel`, and match actual container kinds in
+  `incremental_queries/4`.
+
 ## [0.9.0] - 2026-11-27
 
 Aligns the client with `dllb` v1.2.0. Several breaking engine changes landed

@@ -197,10 +197,13 @@ defmodule Dllb.MetaAST.QueryHelpers do
   defp ancestors_inner(_, _, _), do: :not_found
 
   defp scope_at_acc({_type, meta, children} = node, line, acc) when is_list(children) do
+    start_line = Keyword.get(meta, :line) || Keyword.get(meta, :line_start)
+    end_line = Keyword.get(meta, :end_line) || Keyword.get(meta, :line_end)
+
     contains =
-      case {Keyword.get(meta, :line), Keyword.get(meta, :end_line)} do
-        {start, end_line} when is_integer(start) and is_integer(end_line) ->
-          line >= start and line <= end_line
+      case {start_line, end_line} do
+        {start, stop} when is_integer(start) and is_integer(stop) ->
+          line >= start and line <= stop
 
         {l, _} when is_integer(l) ->
           line == l
@@ -214,7 +217,7 @@ defmodule Dllb.MetaAST.QueryHelpers do
   end
 
   defp scope_at_acc({_type, meta, _value} = node, line, acc) do
-    l = Keyword.get(meta, :line)
+    l = Keyword.get(meta, :line) || Keyword.get(meta, :line_start)
     if is_integer(l) and l == line, do: [node | acc], else: acc
   end
 
@@ -232,7 +235,15 @@ defmodule Dllb.MetaAST.QueryHelpers do
 
   defp call_targets_acc(_, acc), do: acc
 
-  @branch_types [:conditional, :loop, :pattern_match, :match_arm, :exception_handling]
+  @branch_types [
+    :conditional,
+    :loop,
+    :pattern_match,
+    :match_arm,
+    :exception_handling,
+    :comprehension,
+    :filter
+  ]
 
   defp count_branches({type, _meta, children}) when is_list(children) do
     base = if type in @branch_types, do: 1, else: 0

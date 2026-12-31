@@ -170,7 +170,7 @@ defmodule Dllb.MetaAST.Diff do
   defp collect_recursive({:function_def, meta, children}, acc) do
     name = Keyword.get(meta, :name)
     params = Keyword.get(meta, :params, [])
-    arity = length(params)
+    arity = Keyword.get(meta, :arity) || length(params)
     line = Keyword.get(meta, :line)
 
     acc =
@@ -200,6 +200,27 @@ defmodule Dllb.MetaAST.Diff do
           key: "container::#{name}",
           node_type: :container,
           node: {:container, meta, children},
+          line: line
+        }
+
+        [entity | acc]
+      else
+        acc
+      end
+
+    recurse_children(children, acc)
+  end
+
+  defp collect_recursive({:macro_def, meta, children}, acc) do
+    name = Keyword.get(meta, :name)
+    line = Keyword.get(meta, :line)
+
+    acc =
+      if name do
+        entity = %{
+          key: "macro::#{name}",
+          node_type: :macro_def,
+          node: {:macro_def, meta, children},
           line: line
         }
 

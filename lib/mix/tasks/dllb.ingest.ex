@@ -81,17 +81,45 @@ defmodule Mix.Tasks.Dllb.Ingest do
   @default_batch_size 100
   @default_exclude_dirs ~w(_build .git .elixir_ls .lexical .dialyzer)
 
-  @extension_to_language %{
+  @fallback_extension_to_language %{
+    ".agda" => :agda,
+    ".c" => :cpp,
+    ".cc" => :cpp,
+    ".cpp" => :cpp,
+    ".cxx" => :cpp,
+    ".h" => :cpp,
+    ".hh" => :cpp,
+    ".hpp" => :cpp,
+    ".hxx" => :cpp,
+    ".cure" => :cure,
+    ".dart" => :dart,
     ".ex" => :elixir,
     ".exs" => :elixir,
     ".erl" => :erlang,
     ".hrl" => :erlang,
+    ".go" => :go,
+    ".hs" => :haskell,
+    ".java" => :java,
+    ".js" => :javascript,
+    ".jsx" => :javascript,
+    ".mjs" => :javascript,
+    ".cjs" => :javascript,
+    ".lfe" => :lfe,
+    ".march" => :march,
+    ".md" => :markdown,
+    ".markdown" => :markdown,
     ".py" => :python,
     ".rb" => :ruby,
-    ".hs" => :haskell
+    ".rs" => :rust,
+    ".sql" => :sql,
+    ".ts" => :typescript,
+    ".tsx" => :typescript
   }
 
-  @supported_languages ~w(elixir erlang python ruby haskell)a
+  @fallback_supported_languages ~w(
+    agda cpp cure dart elixir erlang go haskell java javascript
+    lfe march markdown python ruby rust sql typescript
+  )a
 
   @switches [
     language: :string,
@@ -153,15 +181,25 @@ defmodule Mix.Tasks.Dllb.Ingest do
     }
   end
 
+  defp supported_languages do
+    if Code.ensure_loaded?(Metastatic.Languages) and
+         function_exported?(Metastatic.Languages, :languages, 0) do
+      apply(Metastatic.Languages, :languages, [])
+    else
+      @fallback_supported_languages
+    end
+  end
+
   defp parse_language(nil), do: nil
 
   defp parse_language(str) do
     atom = String.to_atom(str)
+    supported = supported_languages()
 
-    if atom in @supported_languages do
+    if atom in supported do
       atom
     else
-      names = Enum.map_join(@supported_languages, ", ", &Atom.to_string/1)
+      names = Enum.map_join(supported, ", ", &Atom.to_string/1)
       Mix.raise("Unsupported language: #{str}. Supported: #{names}")
     end
   end
@@ -212,7 +250,19 @@ defmodule Mix.Tasks.Dllb.Ingest do
     end
   end
 
-  defp language_for_ext(path), do: Map.get(@extension_to_language, Path.extname(path))
+  defp language_for_ext(path) do
+    ext = Path.extname(path)
+
+    if Code.ensure_loaded?(Metastatic.Languages) and
+         function_exported?(Metastatic.Languages, :detect_language, 1) do
+      case apply(Metastatic.Languages, :detect_language, [path]) do
+        {:ok, lang} -> lang
+        _ -> Map.get(@fallback_extension_to_language, ext)
+      end
+    else
+      Map.get(@fallback_extension_to_language, ext)
+    end
+  end
 
   defp excluded?({path, _lang}, user_patterns) do
     rel = Path.relative_to(path, File.cwd!())

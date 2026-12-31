@@ -1,10 +1,11 @@
 defmodule Dllb.MetaAST.NodeTypes do
   @moduledoc """
-  Compile-time mapping of all 45 Metastatic node types plus the wildcard.
+  Compile-time mapping of all 52 canonical Metastatic node types.
 
   This module is the single source of truth for node type classification
-  in the Elixir adapter. Types are organized into four layers: core,
-  extended, structural, and native.
+  in the Elixir adapter, matching `Metastatic.AST` and Rust's
+  `dllb_code_intel::meta_ast::NodeType`. Types are organized into four layers:
+  core, extended, structural, and native.
   """
 
   @core_types [
@@ -26,7 +27,8 @@ defmodule Dllb.MetaAST.NodeTypes do
     :range,
     :string_interpolation,
     :bin_segment,
-    :comment
+    :comment,
+    :wildcard
   ]
 
   @extended_types [
@@ -36,6 +38,7 @@ defmodule Dllb.MetaAST.NodeTypes do
     :pattern_match,
     :match_arm,
     :exception_handling,
+    :export,
     :async_operation,
     :yield,
     :comprehension,
@@ -43,7 +46,9 @@ defmodule Dllb.MetaAST.NodeTypes do
     :filter,
     :pipe,
     :pin,
-    :assert_type
+    :assert_type,
+    :spread,
+    :labeled
   ]
 
   @structural_types [
@@ -57,7 +62,10 @@ defmodule Dllb.MetaAST.NodeTypes do
     :type_annotation,
     :decorator,
     :record_update,
-    :child_spec
+    :child_spec,
+    :macro_def,
+    :precedencegroup,
+    :fixity
   ]
 
   @native_types [:language_specific]
@@ -74,25 +82,25 @@ defmodule Dllb.MetaAST.NodeTypes do
   @string_to_atom_map for t <- @all_types, into: %{}, do: {Atom.to_string(t), t}
 
   @doc """
-  Returns all 45 node types.
+  Returns all 52 node types.
   """
   @spec all() :: [atom()]
   def all, do: @all_types
 
   @doc """
-  Returns the 19 core node types.
+  Returns the 20 core node types.
   """
   @spec core() :: [atom()]
   def core, do: @core_types
 
   @doc """
-  Returns the 14 extended node types.
+  Returns the 17 extended node types.
   """
   @spec extended() :: [atom()]
   def extended, do: @extended_types
 
   @doc """
-  Returns the 11 structural node types.
+  Returns the 14 structural node types.
   """
   @spec structural() :: [atom()]
   def structural, do: @structural_types
@@ -168,6 +176,8 @@ defmodule Dllb.MetaAST.NodeTypes do
 
   """
   @spec from_dllb_kind(String.t()) :: {:ok, atom()} | :error
+  def from_dllb_kind("_"), do: {:ok, :wildcard}
+
   def from_dllb_kind(kind) when is_binary(kind) do
     case Map.fetch(@string_to_atom_map, kind) do
       {:ok, _} = ok -> ok

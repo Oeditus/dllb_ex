@@ -45,11 +45,11 @@ defmodule Dllb.MetaAST do
     params = Keyword.get(meta, :params, [])
     raw_name = Keyword.get(meta, :name)
 
-    # Compute arity for both function_def (from params) and function_call (from args).
+    # Compute arity for both function_def (from :arity or :params) and function_call (from args).
     arity =
       cond do
         type_atom == :function_def ->
-          length(params)
+          Keyword.get(meta, :arity) || length(params)
 
         type_atom == :function_call and is_list(children_or_value) ->
           length(children_or_value)
@@ -69,7 +69,7 @@ defmodule Dllb.MetaAST do
       end
 
     ast_serialized =
-      if type_atom in [:container, :function_def] do
+      if type_atom in [:container, :function_def, :macro_def] do
         to_json_string({type_atom, meta, children_or_value})
       else
         nil
@@ -580,7 +580,7 @@ defmodule Dllb.MetaAST do
   end
 
   defp maybe_add_edge(_parent_type, parent_id, :import, child_id, child_meta, edges) do
-    module = Keyword.get(child_meta, :name, "unknown")
+    module = Keyword.get(child_meta, :source) || Keyword.get(child_meta, :name, "unknown")
     [{parent_id, "imports", child_id, %{module: module}} | edges]
   end
 
@@ -632,7 +632,7 @@ defmodule Dllb.MetaAST do
   end
 
   defp maybe_add_collected_edge(parent_id, :import, child_id, meta, acc) do
-    module = Keyword.get(meta, :name, "unknown")
+    module = Keyword.get(meta, :source) || Keyword.get(meta, :name, "unknown")
     [{parent_id, "imports", child_id, %{module: module}} | acc]
   end
 
@@ -680,6 +680,7 @@ defmodule Dllb.MetaAST do
 
   defp visibility_string(:public), do: "public"
   defp visibility_string(:private), do: "private"
+  defp visibility_string(:protected), do: "protected"
   defp visibility_string(_), do: nil
 
   @doc """
@@ -712,12 +713,14 @@ defmodule Dllb.MetaAST do
   defp serialize_node_type(:string_interpolation), do: "StringInterpolation"
   defp serialize_node_type(:bin_segment), do: "BinSegment"
   defp serialize_node_type(:comment), do: "Comment"
+  defp serialize_node_type(:wildcard), do: "Wildcard"
   defp serialize_node_type(:loop), do: "Loop"
   defp serialize_node_type(:lambda), do: "Lambda"
   defp serialize_node_type(:collection_op), do: "CollectionOp"
   defp serialize_node_type(:pattern_match), do: "PatternMatch"
   defp serialize_node_type(:match_arm), do: "MatchArm"
   defp serialize_node_type(:exception_handling), do: "ExceptionHandling"
+  defp serialize_node_type(:export), do: "Export"
   defp serialize_node_type(:async_operation), do: "AsyncOperation"
   defp serialize_node_type(:yield), do: "Yield"
   defp serialize_node_type(:comprehension), do: "Comprehension"
@@ -726,6 +729,8 @@ defmodule Dllb.MetaAST do
   defp serialize_node_type(:pipe), do: "Pipe"
   defp serialize_node_type(:pin), do: "Pin"
   defp serialize_node_type(:assert_type), do: "AssertType"
+  defp serialize_node_type(:spread), do: "Spread"
+  defp serialize_node_type(:labeled), do: "Labeled"
   defp serialize_node_type(:container), do: "Container"
   defp serialize_node_type(:function_def), do: "FunctionDef"
   defp serialize_node_type(:param), do: "Param"
@@ -737,6 +742,9 @@ defmodule Dllb.MetaAST do
   defp serialize_node_type(:decorator), do: "Decorator"
   defp serialize_node_type(:record_update), do: "RecordUpdate"
   defp serialize_node_type(:child_spec), do: "ChildSpec"
+  defp serialize_node_type(:macro_def), do: "MacroDef"
+  defp serialize_node_type(:precedencegroup), do: "Precedencegroup"
+  defp serialize_node_type(:fixity), do: "Fixity"
   defp serialize_node_type(:language_specific), do: "LanguageSpecific"
   defp serialize_node_type(:_), do: "Wildcard"
 
@@ -785,6 +793,15 @@ defmodule Dllb.MetaAST do
 
   defp serialize_meta_value(v) when is_list(v) do
     %{"List" => Enum.map(v, &serialize_meta_value/1)}
+  end
+
+  defp serialize_meta_value(v) when is_map(v) do
+    entries =
+      v
+      |> Enum.sort_by(fn {k, _} -> to_string(k) end)
+      |> Enum.map(fn {k, val} -> [to_string(k), serialize_meta_value(val)] end)
+
+    %{"Map" => entries}
   end
 
   defp serialize_meta_value({type, meta, _children_or_value} = node)

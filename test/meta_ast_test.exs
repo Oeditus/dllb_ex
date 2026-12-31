@@ -109,5 +109,15 @@ defmodule Dllb.MetaASTTest do
       assert MetaAST.to_json_string({:custom_node_kind, [], []}) =~
                ~s|"node_type":"CustomNodeKind"|
     end
+
+    test "serializes modern canonical node types and map metadata" do
+      assert MetaAST.to_json_string({:wildcard, [], nil}) =~ ~s|"node_type":"Wildcard"|
+      assert MetaAST.to_json_string({:export, [export_type: :named], []}) =~ ~s|"node_type":"Export"|
+      assert MetaAST.to_json_string({:spread, [context: :expression], []}) =~ ~s|"node_type":"Spread"|
+      assert MetaAST.to_json_string({:labeled, [label: "outer"], []}) =~ ~s|"node_type":"Labeled"|
+      assert MetaAST.to_json_string({:macro_def, [name: "m", rule: %{a: 1}], []}) =~ ~s|"node_type":"MacroDef"|
+      assert MetaAST.to_json_string({:precedencegroup, [name: "Add"], []}) =~ ~s|"node_type":"Precedencegroup"|
+      assert MetaAST.to_json_string({:fixity, [operator: "+", group: "Add"], []}) =~ ~s|"node_type":"Fixity"|
+    end
   end
 end

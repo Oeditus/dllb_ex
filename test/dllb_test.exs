@@ -347,36 +347,50 @@ defmodule DllbTest do
   end
 
   describe "Dllb.MetaAST.NodeTypes" do
-    test "all returns 45 types" do
+    test "all returns 52 types" do
       all = NodeTypes.all()
-      assert length(all) == 45
+      assert length(all) == 52
     end
 
-    test "core returns 19 types" do
-      assert length(NodeTypes.core()) == 19
+    test "core returns 20 types" do
+      assert length(NodeTypes.core()) == 20
     end
 
-    test "extended returns 14 types" do
-      assert length(NodeTypes.extended()) == 14
+    test "extended returns 17 types" do
+      assert length(NodeTypes.extended()) == 17
     end
 
-    test "structural returns 11 types" do
-      assert length(NodeTypes.structural()) == 11
+    test "structural returns 14 types" do
+      assert length(NodeTypes.structural()) == 14
     end
 
     test "native returns 1 type" do
       assert [_ | []] = NodeTypes.native()
     end
 
-    test "valid? accepts all 8 newly-added types" do
-      assert NodeTypes.valid?(:throw)
-      assert NodeTypes.valid?(:yield)
-      assert NodeTypes.valid?(:pipe)
-      assert NodeTypes.valid?(:pin)
-      assert NodeTypes.valid?(:assert_type)
-      assert NodeTypes.valid?(:decorator)
-      assert NodeTypes.valid?(:record_update)
-      assert NodeTypes.valid?(:child_spec)
+    test "valid? accepts all modern canonical types" do
+      for t <- [
+            :throw,
+            :wildcard,
+            :yield,
+            :pipe,
+            :pin,
+            :assert_type,
+            :export,
+            :spread,
+            :labeled,
+            :decorator,
+            :record_update,
+            :child_spec,
+            :macro_def,
+            :precedencegroup,
+            :fixity
+          ] do
+        assert NodeTypes.valid?(t)
+      end
+
+      assert {:ok, :wildcard} = NodeTypes.from_dllb_kind("wildcard")
+      assert {:ok, :wildcard} = NodeTypes.from_dllb_kind("_")
     end
 
     test "valid? rejects unknown types" do
