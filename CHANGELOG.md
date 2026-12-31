@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-31
+
+### Changed
+- Updated dependencies in `mix.lock`: `metastatic` (`0.28.0` -> `0.49.0`),
+  `nimble_pool` (`1.1.0` -> `1.2.0`), `telemetry` (`1.4.2` -> `1.4.3`),
+  `ex_panda` (`0.2.2` -> `0.3.0`), and dev/docs tooling (`dialyxir`, `ex_doc`,
+  `earmark_parser`, `makeup`).
+
 ## [0.10.1] - 2026-12-31
 
 ### Added
